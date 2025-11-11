@@ -10,6 +10,11 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useGetDoctorAppointmentsQuery, useAddCaseHistoryMutation, useGetDoctorProfileQuery } from '../../redux/doctorApi'
+import { useLogoutMutation } from '../../redux/authApi'
+import { useDispatch } from 'react-redux'
+import { clearCredentials } from '../../redux/authSlice'
+import { useNavigate } from 'react-router'
 
 const DoctorDashboard = () => {
   const [showScheduleForm, setShowScheduleForm] = useState(false);
@@ -49,6 +54,14 @@ const DoctorDashboard = () => {
     { day: "Wednesday", start: "10:00 AM", end: "04:00 PM" },
   ]);
 
+  const { data: profileData } = useGetDoctorProfileQuery()
+  const { data: apptRes } = useGetDoctorAppointmentsQuery(profileData?.name)
+  const appointmentsList = apptRes?.appointments || appointments
+  const [addCaseHistory] = useAddCaseHistoryMutation()
+  const [logout, { isLoading: isLoggingOut }] = useLogoutMutation()
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+
   const fadeUp = {
     hidden: { opacity: 0, y: 20 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.6 } },
@@ -62,10 +75,24 @@ const DoctorDashboard = () => {
 
   const handlePrescriptionSubmit = (e) => {
     e.preventDefault();
-    alert("Prescription added successfully! (would save to patient history)");
-    setPrescription("");
-    setNotes("");
-    setShowAppointmentDetail(false);
+    if (!selectedAppointment) return
+    const payload = {
+      appointmentId: selectedAppointment._id || selectedAppointment.id,
+      patientId: selectedAppointment.patientId?._id || selectedAppointment.patientId || selectedAppointment.patient,
+      diagnosis: prescription || 'Diagnosis',
+      prescription: prescription,
+      test: notes || null,
+    }
+    addCaseHistory(payload).unwrap()
+      .then(() => {
+        alert('Prescription added and saved to patient history')
+        setPrescription('')
+        setNotes('')
+        setShowAppointmentDetail(false)
+      })
+      .catch((err) => {
+        alert(err?.data?.message || err.message || 'Failed to save')
+      })
   };
 
   return (
@@ -77,13 +104,34 @@ const DoctorDashboard = () => {
         className="w-full max-w-6xl flex flex-col gap-10"
       >
         {/* Header */}
-        <div className="text-center">
-          <h1 className="text-3xl font-semibold text-blue-700">
-            Welcome, Dr. Sarah Johnson 👩‍⚕️
-          </h1>
-          <p className="text-gray-500 mt-2">
-            Manage your appointments, patients, and daily schedule
-          </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-semibold text-blue-700">
+              Welcome, Dr. {profileData?.name || 'Your Name'}
+            </h1>
+            <p className="text-gray-500 mt-2">Manage your appointments, patients, and daily schedule</p>
+          </div>
+          <div>
+            <button
+              onClick={async () => {
+                try {
+                  await logout().unwrap()
+                } catch (err) {
+                  // ignore
+                }
+                dispatch(clearCredentials())
+                 toast.success('Logged out successfully')
+                  setTimeout(() => {
+                    window.location.reload()
+                  }, 1000);
+                  
+              }}
+              disabled={isLoggingOut}
+              className="px-3 py-1 bg-red-500 text-white rounded-md hover:bg-red-600"
+            >
+              {isLoggingOut ? 'Logging out...' : 'Logout'}
+            </button>
+          </div>
         </div>
 
         {/* Overview Cards */}
@@ -96,14 +144,8 @@ const DoctorDashboard = () => {
               <h3 className="font-semibold text-blue-700">Today's Appointments</h3>
               <CalendarDays className="text-blue-500" size={20} />
             </div>
-            <p className="text-3xl font-semibold text-blue-600">
-              {appointments.length}
-            </p>
-            <p className="text-gray-500 text-sm mt-1">
-              {appointments.length
-                ? "Patients booked today"
-                : "No appointments scheduled"}
-            </p>
+            <p className="text-3xl font-semibold text-blue-600">{appointmentsList.length}</p>
+            <p className="text-gray-500 text-sm mt-1">{appointmentsList.length ? "Patients booked today" : "No appointments scheduled"}</p>
           </motion.div>
 
           <motion.div
@@ -138,7 +180,7 @@ const DoctorDashboard = () => {
             <h3 className="font-semibold text-blue-700 text-lg">Today's Patients</h3>
           </div>
 
-          {patients.length === 0 ? (
+          {appointmentsList.length === 0 ? (
             <div className="text-center py-10">
               <p className="text-gray-500">No patients scheduled for today.</p>
             </div>
@@ -170,7 +212,7 @@ const DoctorDashboard = () => {
             <h3 className="font-semibold text-blue-700 text-lg">Appointments</h3>
           </div>
 
-          {appointments.length === 0 ? (
+          {appointmentsList.length === 0 ? (
             <div className="text-center py-10">
               <p className="text-gray-500">No appointments found.</p>
             </div>
@@ -188,38 +230,17 @@ const DoctorDashboard = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {appointments.map((a) => (
-                    <tr
-                      key={a.id}
-                      className="border-t border-blue-100 hover:bg-blue-50 transition"
-                    >
-                      <td className="px-4 py-2 font-medium text-blue-700">
-                        {a.patient}
-                      </td>
-                      <td className="px-4 py-2 text-gray-700">{a.disease}</td>
-                      <td className="px-4 py-2">{a.date}</td>
-                      <td className="px-4 py-2">{a.time}</td>
+                  {appointmentsList.map((a) => (
+                    <tr key={a._id || a.id} className="border-t border-blue-100 hover:bg-blue-50 transition">
+                      <td className="px-4 py-2 font-medium text-blue-700">{a.patientId?.fullname || a.patient || a.patientName}</td>
+                      <td className="px-4 py-2 text-gray-700">{a.department || a.details}</td>
+                      <td className="px-4 py-2">{a.day || a.date || a.createdAt}</td>
+                      <td className="px-4 py-2">{a.startTime || a.time}</td>
                       <td className="px-4 py-2">
-                        <span
-                          className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            a.status === "Confirmed"
-                              ? "bg-green-100 text-green-700"
-                              : a.status === "Completed"
-                              ? "bg-gray-100 text-gray-700"
-                              : "bg-yellow-100 text-yellow-700"
-                          }`}
-                        >
-                          {a.status}
-                        </span>
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${a.status === "Booked" || a.status === "Confirmed" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}>{a.status}</span>
                       </td>
                       <td className="px-4 py-2">
-                        <button
-                          className="text-blue-600 hover:underline text-sm font-medium"
-                          onClick={() => {
-                            setSelectedAppointment(a);
-                            setShowAppointmentDetail(true);
-                          }}
-                        >
+                        <button className="text-blue-600 hover:underline text-sm font-medium" onClick={() => { setSelectedAppointment(a); setShowAppointmentDetail(true); }}>
                           View
                         </button>
                       </td>

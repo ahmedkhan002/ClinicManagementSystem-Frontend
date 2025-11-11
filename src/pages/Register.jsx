@@ -1,8 +1,9 @@
 import React, { useState, useCallback } from "react";
-import { useRegisterPatientMutation } from "../redux/apiSlice";
+import { useRegisterPatientMutation } from "../redux/patientApi";
 import { useNavigate } from "react-router";
 import { useDropzone } from "react-dropzone";
 import { Upload } from "lucide-react";
+import toast from "react-hot-toast";
 
 const Register = () => {
   const [role] = useState("patient");
@@ -35,7 +36,7 @@ const Register = () => {
     const confirm = form.confirm.value
 
     if (password !== confirm) {
-      alert('Passwords do not match')
+      toast.error('Passwords do not match')
       return
     }
 
@@ -52,12 +53,16 @@ const Register = () => {
     try {
       const res = await registerPatient(formData).unwrap()
       if (res.success) {
-        navigate('/login')
+        toast.success('Registration successful! Please log in.')
+        setTimeout(() => {
+           navigate('/login')
+        }, 500);
+       
       } else {
-        alert(res.message || 'Registration failed')
+        toast.error(res.message || 'Registration failed')
       }
     } catch (err) {
-      alert(err?.data?.message || err.message || 'Registration failed')
+      toast.error(err?.data?.message || err.message || 'Registration failed')
     }
   }
 

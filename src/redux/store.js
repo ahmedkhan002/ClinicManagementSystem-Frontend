@@ -1,14 +1,25 @@
 import { configureStore } from '@reduxjs/toolkit'
-import { api } from './apiSlice'
 import authReducer from './authSlice'
+import { authApi } from './authApi'
+import { patientApi } from './patientApi'
+import { doctorApi } from './doctorApi'
+import { adminApi } from './adminApi'
 
 export const store = configureStore({
   reducer: {
-    [api.reducerPath]: api.reducer,
+    [authApi.reducerPath]: authApi.reducer,
+    [patientApi.reducerPath]: patientApi.reducer,
+    [doctorApi.reducerPath]: doctorApi.reducer,
+    [adminApi.reducerPath]: adminApi.reducer,
     auth: authReducer,
   },
   middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(api.middleware),
+    getDefaultMiddleware().concat(
+      authApi.middleware,
+      patientApi.middleware,
+      doctorApi.middleware,
+      adminApi.middleware
+    ),
   devTools: import.meta.env.DEV,
 })
 

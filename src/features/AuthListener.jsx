@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useDispatch } from 'react-redux'
-import { useGetCurrentUserQuery } from '../redux/apiSlice'
+import { useGetCurrentUserQuery } from '../redux/authApi'
 import { setCredentials, clearCredentials } from '../redux/authSlice'
 
 const AuthListener = () => {

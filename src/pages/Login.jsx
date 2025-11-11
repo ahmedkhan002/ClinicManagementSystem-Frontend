@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useLoginMutation, useGetCurrentUserQuery } from "../redux/apiSlice";
+import { useLoginMutation, useGetCurrentUserQuery } from "../redux/authApi";
 import { useNavigate } from "react-router";
 import toast from "react-hot-toast";
 
@@ -14,19 +14,12 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError(null)
+
+    const res = await login({ email, password }).unwrap()
     try {
-      const res = await login({ email, password }).unwrap()
       if (res.success) {
         toast.success('Login successful!')
-        const r = await refetch()
-        const user = r?.data?.user || { role: res.role, username: email }
-        if (user.role === 'patient') navigate(`/user/${user.username}`)
-        else if (user.role === 'doctor') navigate(`/dashboard/${user.username}`)
-        else if (user.role === 'admin') navigate(`/admin/${user.username}`)
-        else navigate('/')
-      } else {
-        setError(res.message || 'Login failed')
-        toast.error(res.message || 'Login failed')
+        window.location.reload()
       }
     } catch (err) {
       setError(err?.data?.message || err.message || 'Login failed')

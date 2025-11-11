@@ -1,6 +1,6 @@
 import React from 'react'
 import { Navigate } from 'react-router'
-import { useGetCurrentUserQuery } from '../redux/apiSlice'
+import { useGetCurrentUserQuery } from '../redux/authApi'
 
 const AuthRoute = ({ children }) => {
   const { data, isLoading } = useGetCurrentUserQuery()

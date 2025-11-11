@@ -11,29 +11,26 @@ import {
   X,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useGetCurrentUserQuery, useGetDataQuery } from "../../redux/apiSlice";
+import { useGetDataQuery, useGetAppointmentsQuery, useGetCaseHistoryQuery } from "../../redux/patientApi";
+import { useGetCurrentUserQuery, useLogoutMutation } from "../../redux/authApi";
+import { useDispatch } from 'react-redux'
+import { clearCredentials } from '../../redux/authSlice'
+import { useNavigate } from 'react-router'
 
 const PatientDashboard = () => {
-    const { data, isLoading } = useGetDataQuery()
-    console.log(data)
+  const { data, isLoading } = useGetDataQuery()
+  const { data: authData } = useGetCurrentUserQuery()
+  const userId = authData?.user?.id
+  const { data: apptRes, isFetching: apptLoading } = useGetAppointmentsQuery(userId, { skip: !userId })
+  const [logout, { isLoading: isLoggingOut }] = useLogoutMutation()
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
   const [showNew, setShowNew] = useState(false);
   const [showReport, setShowReport] = useState(null);
-  const [appointments, setAppointments] = useState([]);
-  const [caseHistory, setCaseHistory] = useState([
-    {
-      id: 1,
-      title: "Fever & Body Ache",
-      doctor: "Dr. Sarah Johnson",
-      department: "General Medicine",
-      date: "Sep 5, 2025",
-      prescription: [
-        "Paracetamol 500mg - 2x Daily",
-        "Rest and hydration",
-        "Light meals for 3 days",
-      ],
-      notes: "Patient experienced mild fever and fatigue. Improved after 3 days of rest.",
-    },
-  ]);
+  const { data: caseRes } = useGetCaseHistoryQuery(undefined, { skip: !userId })
+  const caseHistoryList = caseRes?.entries || []
+  const appointmentsList = apptRes?.appointments || []
+
 
   const fadeUp = {
     hidden: { opacity: 0, y: 20 },
@@ -49,15 +46,45 @@ const PatientDashboard = () => {
         className="w-full max-w-5xl flex flex-col gap-10"
       >
         {/* Header */}
-        <div className="text-center">
-          <h1 className="text-3xl font-semibold text-blue-700">Welcome, {data?.name || 'Back'}</h1>
-          <p className="text-gray-500 mt-2">
-            Manage your appointments and track your health with ease.
-          </p>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center">
+          <div className="w-16 h-16 rounded-full overflow-hidden bg-gray-100">
+            {data?.profileImg ? (
+              <img src={data.profileImg} alt="profile" className="w-full h-full object-cover" />
+            ) : (
+              <User className="text-blue-400" size={40} />
+            )}
+          </div>
+           <div className="flex items-center justify-between w-full gap-4">
+              <div>
+                <h1 className="text-3xl font-semibold text-blue-700">Welcome, {data?.name || 'Back'}</h1>
+                <p className="text-gray-500 mt-2">Manage your appointments and track your health with ease.</p>
+              </div>
+            </div>
+            </div>
+          <button
+            onClick={async () => {
+              try {
+                await logout().unwrap()
+              } catch (err) {
+                // ignore error
+              }
+              dispatch(clearCredentials())
+              toast.success('Logged out successfully')
+              setTimeout(() => {
+                window.location.reload()
+              }, 1000);
+
+            }}
+            disabled={isLoggingOut}
+            className="ml-4 px-3 py-1 bg-red-500 text-white rounded-md hover:bg-red-600"
+          >
+            {isLoggingOut ? 'Logging out...' : 'Logout'}
+          </button>
         </div>
 
         {/* Overview Section */}
-        {appointments.length === 0 ? (
+        {(apptRes?.appointments?.length || appointmentsList.length) === 0 ? (
           <motion.div
             variants={fadeUp}
             className="bg-white border border-blue-100 rounded-2xl shadow-sm p-10 flex flex-col items-center text-center"
@@ -72,14 +99,14 @@ const PatientDashboard = () => {
             </p>
             <button
               onClick={() => setShowNew(true)}
-              className="bg-blue-600 text-white px-6 py-2 rounded-md font-medium hover:bg-blue-700 transition flex items-center gap-2"
+              className="bg-blue-600 cursor-pointer text-white px-6 py-2 rounded-md font-medium hover:bg-blue-700 transition flex items-center gap-2"
             >
               <Plus size={18} /> Book New Appointment
             </button>
           </motion.div>
         ) : (
           <div className="grid gap-6 md:grid-cols-3">
-            {appointments.map((a, i) => (
+            {appointmentsList.map((a, i) => (
               <motion.div
                 key={i}
                 variants={fadeUp}
@@ -91,11 +118,10 @@ const PatientDashboard = () => {
                   📅 {a.date} — ⏰ {a.time}
                 </p>
                 <p
-                  className={`mt-3 inline-block px-3 py-1 rounded-full text-xs font-medium ${
-                    a.status === "Confirmed"
-                      ? "bg-green-100 text-green-700"
-                      : "bg-yellow-100 text-yellow-700"
-                  }`}
+                  className={`mt-3 inline-block px-3 py-1 rounded-full text-xs font-medium ${a.status === "Confirmed"
+                    ? "bg-green-100 text-green-700"
+                    : "bg-yellow-100 text-yellow-700"
+                    }`}
                 >
                   {a.status}
                 </p>
@@ -114,22 +140,18 @@ const PatientDashboard = () => {
             <h3 className="font-semibold text-blue-700 text-lg">Case History</h3>
           </div>
 
-          {caseHistory.length === 0 ? (
+          {caseHistoryList.length === 0 ? (
             <div className="text-center text-gray-500 py-6">
               <FileText size={30} className="mx-auto mb-2 text-blue-300" />
               <p>No previous medical records found.</p>
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
-              {caseHistory.map((c) => (
-                <div
-                  key={c.id}
-                  onClick={() => setShowReport(c)}
-                  className="p-4 border border-blue-100 rounded-xl cursor-pointer hover:bg-blue-50 transition"
-                >
-                  <h4 className="font-medium text-gray-800">{c.title}</h4>
-                  <p className="text-sm text-gray-500">{c.date}</p>
-                  <p className="text-sm text-blue-600 mt-1">{c.doctor}</p>
+              {caseHistoryList.map((c) => (
+                <div key={c._id || c.id} onClick={() => setShowReport(c)} className="p-4 border border-blue-100 rounded-xl cursor-pointer hover:bg-blue-50 transition">
+                  <h4 className="font-medium text-gray-800">{c.diagnosis}</h4>
+                  <p className="text-sm text-gray-500">{new Date(c.date || c.createdAt).toLocaleDateString()}</p>
+                  <p className="text-sm text-blue-600 mt-1">{c.doctorId?.fullname || c.doctor}</p>
                 </div>
               ))}
             </div>
@@ -146,19 +168,14 @@ const PatientDashboard = () => {
             <h3 className="font-semibold text-blue-700 text-lg">Today’s Schedule</h3>
           </div>
 
-          {appointments.length === 0 ? (
-            <p className="text-gray-500 text-sm">
-              You have no appointments scheduled today.
-            </p>
+          {appointmentsList.length === 0 ? (
+            <p className="text-gray-500 text-sm">You have no appointments scheduled today.</p>
           ) : (
             <div className="grid sm:grid-cols-2 gap-4 text-sm text-gray-700">
-              {appointments.map((a, i) => (
-                <div
-                  key={i}
-                  className="border border-gray-100 p-4 rounded-lg hover:border-blue-200 transition"
-                >
-                  <p className="font-medium text-gray-800">{a.department}</p>
-                  <p className="text-gray-500">{a.time}</p>
+              {appointmentsList.map((a, i) => (
+                <div key={i} className="border border-gray-100 p-4 rounded-lg hover:border-blue-200 transition">
+                  <p className="font-medium text-gray-800">{a.department || a.doctorId?.specialization}</p>
+                  <p className="text-gray-500">{a.startTime || a.time}</p>
                 </div>
               ))}
             </div>

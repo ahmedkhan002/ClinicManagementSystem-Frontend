@@ -1,6 +1,6 @@
 import React from 'react'
 import { Navigate } from 'react-router'
-import { useGetCurrentUserQuery } from '../redux/apiSlice'
+import { useGetCurrentUserQuery } from '../redux/authApi'
 
 const Roote = () => {
     const { data, isLoading } = useGetCurrentUserQuery()
@@ -16,7 +16,7 @@ const Roote = () => {
     const authenticated = data?.success === true
     const user = data?.user
     const role = user?.role
-    const username = user?.username || user?.email || user?.id
+    const username = user?.name || user?.email || user?.id
 
     if (!authenticated) return <Navigate to="/login" replace />
 
